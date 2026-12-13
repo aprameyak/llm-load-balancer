@@ -25,6 +25,7 @@ describe('health-aware routing', () => {
   it('round-robin stops sending traffic to a failing provider', async () => {
     const { calls, track } = counter();
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'round-robin',
       maxRetries: 2,
       retryDelay: 1,
@@ -38,6 +39,7 @@ describe('health-aware routing', () => {
   it('weighted routing also avoids unhealthy providers', async () => {
     const { calls, track } = counter();
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'weighted',
       maxRetries: 3,
       retryDelay: 1,
@@ -88,6 +90,7 @@ describe('health-aware routing', () => {
   it('can be switched off', async () => {
     const { calls, track } = counter();
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'round-robin',
       healthAware: false,
       maxRetries: 2,
@@ -100,6 +103,7 @@ describe('health-aware routing', () => {
 
   it('retries move to a provider that has not failed yet', async () => {
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'weighted',
       healthAware: false,
       maxRetries: 2,

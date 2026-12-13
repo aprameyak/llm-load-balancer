@@ -105,6 +105,7 @@ describe('strategies', () => {
 describe('retries, timeouts and errors', () => {
   it('retries and succeeds when a later attempt works', async () => {
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'round-robin',
       maxRetries: 3,
       retryDelay: 1,
@@ -117,6 +118,7 @@ describe('retries, timeouts and errors', () => {
 
   it('throws a LoadBalancerError holding every failure', async () => {
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'round-robin',
       maxRetries: 2,
       retryDelay: 1,
@@ -171,6 +173,7 @@ describe('stats and health', () => {
 
   it('marks a mostly failing provider unhealthy', async () => {
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'failover',
       maxRetries: 2,
       retryDelay: 1,
@@ -204,5 +207,62 @@ describe('construction', () => {
   it('rejects unknown strategies and providers', () => {
     assert.throws(() => new LLMLoadBalancer({ strategy: 'nope' as never, providers: [mock('a')] }), /Unsupported strategy/);
     assert.throws(() => new LLMLoadBalancer({ strategy: 'round-robin', providers: [{ name: 'zzz', apiKey: '', model: '' }] }), /Unsupported provider/);
+  });
+});
+
+describe('gemini auth', () => {
+  it('sends the key in a header, not the url', async () => {
+    const provider = createProvider({ name: 'g', type: 'gemini', apiKey: 'secret', model: 'gemini-x' });
+    let seen: { url: string; headers: Record<string, string> } | undefined;
+    (provider as unknown as { client: { post: unknown } }).client.post = async (
+      url: string,
+      _body: unknown,
+      options: { headers: Record<string, string> }
+    ) => {
+      seen = { url, headers: options.headers };
+      return { data: { candidates: [{ content: { parts: [{ text: 'hi' }] }, finishReason: 'STOP' }] } };
+    };
+    await provider.makeRequest({ prompt: 'x' });
+    assert.ok(seen);
+    assert.ok(!seen.url.includes('secret'));
+    assert.equal(seen.headers['x-goog-api-key'], 'secret');
+  });
+});
+
+describe('cross-provider failover', () => {
+  it('retries the same provider by default', async () => {
+    const { calls, track } = counter();
+    const llm = createLLMBalancer({
+      strategy: 'round-robin',
+      maxRetries: 3,
+      retryDelay: 1,
+      providers: [mock('a', { failFirst: 1, onCall: track('a') }), mock('b', { onCall: track('b') })],
+    });
+    const res = await llm.request({ prompt: 'x' });
+    assert.equal(res.provider, 'a');
+    assert.equal(calls.b, undefined);
+  });
+
+  it('does not move to another provider when the first keeps failing', async () => {
+    const llm = createLLMBalancer({
+      strategy: 'round-robin',
+      maxRetries: 2,
+      retryDelay: 1,
+      providers: [mock('a', { alwaysFail: true }), mock('b')],
+    });
+    await assert.rejects(llm.request({ prompt: 'x' }), LoadBalancerError);
+    assert.equal(llm.getStats().b.totalRequests, 0);
+  });
+
+  it('moves to another provider when enabled', async () => {
+    const llm = createLLMBalancer({
+      strategy: 'round-robin',
+      crossProviderFailover: true,
+      maxRetries: 2,
+      retryDelay: 1,
+      providers: [mock('a', { alwaysFail: true }), mock('b')],
+    });
+    const res = await llm.request({ prompt: 'x' });
+    assert.equal(res.provider, 'b');
   });
 });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The Gemini key is sent in the `x-goog-api-key` header instead of the URL query string.
+- Retries stay on the first chosen provider. Set `crossProviderFailover: true` to move to another provider between attempts.
+
 ## 1.7.0
 
 - Health-aware routing: every strategy skips providers whose recent results are mostly failures, tries them again after a cooldown, and retries within a request prefer a provider that has not failed yet. Health is judged on the last 20 results instead of the whole history. `healthAware`, `healthWindow` and `healthCooldownMs` control it.

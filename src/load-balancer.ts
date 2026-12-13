@@ -95,8 +95,12 @@ export class LLMLoadBalancer {
     };
   }
 
-  private candidates(tried: Set<string>, estimate: number): ProviderConfig[] {
+  private candidates(tried: Set<string>, estimate: number, pinned?: string): ProviderConfig[] {
     let pool = this.config.providers;
+    if (pinned) {
+      const own = pool.filter((provider) => provider.name === pinned);
+      if (own.length > 0) pool = own;
+    }
     if (this.config.healthAware !== false) {
       const now = Date.now();
       const cooldown = this.config.healthCooldownMs ?? DEFAULT_COOLDOWN_MS;
@@ -199,6 +203,7 @@ export class LLMLoadBalancer {
     const maxRetries = this.config.maxRetries || 3;
     const retryDelay = this.config.retryDelay || 1000;
     const tried = new Set<string>();
+    let pinned: string | undefined;
     const estimate = estimateTokens(request);
     const requestId = randomUUID();
     const requestStart = Date.now();
@@ -233,13 +238,14 @@ export class LLMLoadBalancer {
       let reservation: Reservation | undefined;
       const attemptStart = Date.now();
       try {
-        const candidates = this.candidates(tried, estimate);
+        const candidates = this.candidates(tried, estimate, pinned);
         const selectedProvider = this.strategy.selectProvider(
           candidates,
           this.stats,
           this.headroomFor(candidates, estimate)
         );
         tried.add(selectedProvider.name);
+        if (!this.config.crossProviderFailover) pinned = selectedProvider.name;
         reservation = this.limiter.reserve(selectedProvider.name, estimate, Date.now());
         this.emit({ type: 'attempt.start', requestId, attempt: attempt + 1, provider: selectedProvider.name });
 
