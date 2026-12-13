@@ -55,6 +55,7 @@ export interface LoadBalancerConfig {
   globalTimeout?: number;
   maxRetries?: number;
   retryDelay?: number;
+  crossProviderFailover?: boolean;
   onEvent?: EventListener;
   cache?: CacheOptions;
   healthAware?: boolean;

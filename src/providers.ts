@@ -106,7 +106,7 @@ export class GeminiProvider extends BaseProvider {
   async makeRequest(request: LLMRequest): Promise<LLMResponse> {
     try {
       const response: AxiosResponse = await this.client.post(
-        `https://generativelanguage.googleapis.com/v1beta/models/${this.config.model}:generateContent?key=${this.config.apiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${this.config.model}:generateContent`,
         {
           contents: [{
             parts: [{ text: request.prompt }]
@@ -120,6 +120,7 @@ export class GeminiProvider extends BaseProvider {
         {
           headers: {
             'Content-Type': 'application/json',
+            'x-goog-api-key': this.config.apiKey,
           },
         }
       );

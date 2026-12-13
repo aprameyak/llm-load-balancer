@@ -15,6 +15,7 @@ describe('events', () => {
   it('describes a request that needed a retry', async () => {
     const { events, onEvent } = recorder();
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'round-robin',
       retryDelay: 1,
       onEvent,
@@ -111,6 +112,7 @@ describe('metrics', () => {
 
   it('renders valid Prometheus text with the counts', async () => {
     const llm = createLLMBalancer({
+      crossProviderFailover: true,
       strategy: 'round-robin',
       retryDelay: 1,
       providers: [mock('a', { alwaysFail: true }), mock('b', { latencyMs: 5, completionTokens: 6 })],
