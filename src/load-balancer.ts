@@ -348,12 +348,30 @@ export class LLMLoadBalancer {
     );
   }
 
+  private timeoutFor(config: ProviderConfig, request: LLMRequest): number {
+    if (typeof request.timeout === 'number' && request.timeout > 0) {
+      return request.timeout;
+    }
+    const fallback = BaseProvider.normalizeTimeout(config.timeout || this.config.globalTimeout || 30000);
+    if (!config.adaptiveTimeout) {
+      return fallback;
+    }
+    const average = this.stats[config.name]?.averageResponseTime ?? 0;
+    if (average <= 0) {
+      return fallback;
+    }
+    const min = config.minTimeout && config.minTimeout > 0 ? config.minTimeout : 1000;
+    const max = config.maxTimeout && config.maxTimeout > 0 ? config.maxTimeout : fallback;
+    return Math.min(max, Math.max(min, Math.ceil(average * 3)));
+  }
+
   private async makeRequestWithTimeout(
     provider: BaseProvider,
     request: LLMRequest,
     config: ProviderConfig
   ): Promise<LLMResponse> {
-    const timeout = config.timeout || this.config.globalTimeout || 30000;
+    const timeout = this.timeoutFor(config, request);
+    provider.applyTimeout(timeout);
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     try {

@@ -165,6 +165,22 @@ describe('request validation', () => {
     await assert.rejects(() => llm.request({} as never), /Prompt is required/);
     assert.equal(calls.a, undefined);
   });
+
+  it('honors a per-request timeout', async () => {
+    const llm = createLLMBalancer({
+      strategy: 'round-robin',
+      maxRetries: 1,
+      providers: [mock('slow', { latencyMs: 40 }, { timeout: 500 })],
+    });
+    const error = await llm.request({ prompt: 'x', timeout: 10 }).catch((e) => e);
+    assert.ok(error instanceof LoadBalancerError);
+    assert.match(error.errors[0].message, /timeout after 10ms/);
+  });
+
+  it('uses the default timeout when the configured value is not positive', async () => {
+    const provider = createProvider(mock('a', {}, { timeout: 0 }));
+    assert.equal((provider as unknown as { client: { defaults: { timeout: number } } }).client.defaults.timeout, 30000);
+  });
 });
 
 describe('stats and health', () => {
