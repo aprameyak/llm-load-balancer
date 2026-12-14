@@ -1,9 +1,17 @@
 import { ProviderConfig, ProviderStats } from './types';
 
+/** Extra signals a strategy may use when choosing a provider. */
 export interface SelectionContext {
   headroom: { [providerName: string]: number };
 }
 
+/**
+ * Chooses one configured provider for the next request.
+ *
+ * @example
+ * const strategy: LoadBalancingStrategy = new RoundRobinStrategy();
+ * const provider = strategy.selectProvider(providers, stats);
+ */
 export interface LoadBalancingStrategy {
   selectProvider(
     providers: ProviderConfig[],
@@ -12,6 +20,7 @@ export interface LoadBalancingStrategy {
   ): ProviderConfig;
 }
 
+/** Cycles through providers in order. */
 export class RoundRobinStrategy implements LoadBalancingStrategy {
   private currentIndex = 0;
 
@@ -26,6 +35,7 @@ export class RoundRobinStrategy implements LoadBalancingStrategy {
   }
 }
 
+/** Uses the first healthy provider, or the first provider if none are healthy. */
 export class FailoverStrategy implements LoadBalancingStrategy {
   selectProvider(providers: ProviderConfig[], stats: { [key: string]: ProviderStats }): ProviderConfig {
     if (providers.length === 0) {
@@ -43,6 +53,7 @@ export class FailoverStrategy implements LoadBalancingStrategy {
   }
 }
 
+/** Picks a provider at random, with probability proportional to weight. */
 export class WeightedStrategy implements LoadBalancingStrategy {
   selectProvider(providers: ProviderConfig[]): ProviderConfig {
     if (providers.length === 0) {
@@ -68,8 +79,10 @@ export class WeightedStrategy implements LoadBalancingStrategy {
   }
 }
 
+/** Successful samples collected before latency routing prefers the fastest provider. */
 export const LATENCY_WARMUP_SAMPLES = 3;
 
+/** Prefers the provider with the lowest recent latency after a short warmup. */
 export class LatencyStrategy implements LoadBalancingStrategy {
   private warmupIndex = 0;
 
@@ -110,6 +123,7 @@ function latencyOf(stats?: ProviderStats): number {
   return stats?.ewmaLatency ?? stats?.averageResponseTime ?? Number.POSITIVE_INFINITY;
 }
 
+/** Prefers the provider with the most remaining token or request headroom. */
 export class TokenAwareStrategy implements LoadBalancingStrategy {
   private tieBreaker = 0;
 
@@ -132,6 +146,12 @@ export class TokenAwareStrategy implements LoadBalancingStrategy {
   }
 }
 
+/**
+ * Delegates provider choice to a caller-supplied function.
+ *
+ * @example
+ * const strategy = new CustomStrategy((providers) => providers[0]);
+ */
 export class CustomStrategy implements LoadBalancingStrategy {
   constructor(private strategyFunction: (providers: ProviderConfig[]) => ProviderConfig) { }
 
@@ -140,6 +160,7 @@ export class CustomStrategy implements LoadBalancingStrategy {
   }
 }
 
+/** Optional settings passed through when a named strategy is created. */
 export interface StrategyOptions {
   latencyExploration?: number;
 }
@@ -165,6 +186,12 @@ const strategyMap: Record<
   },
 };
 
+/**
+ * Builds a strategy by name.
+ *
+ * @example
+ * const strategy = createStrategy('round-robin', providers);
+ */
 export function createStrategy(
   strategyType: string,
   providers: ProviderConfig[],
