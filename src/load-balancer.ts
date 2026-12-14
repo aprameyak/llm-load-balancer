@@ -142,7 +142,17 @@ export class LLMLoadBalancer {
     return { headroom };
   }
 
+  private validateRequest(request: LLMRequest): void {
+    if (!request || typeof request !== 'object') {
+      throw new LoadBalancerError('Request is required');
+    }
+    if (typeof request.prompt !== 'string' || request.prompt.trim() === '') {
+      throw new LoadBalancerError('Prompt is required');
+    }
+  }
+
   async request(request: LLMRequest): Promise<LLMResponse> {
+    this.validateRequest(request);
     const cache = this.cache;
     if (!cache || request.bypassCache) {
       return this.execute(request);

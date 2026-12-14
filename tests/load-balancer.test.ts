@@ -153,6 +153,20 @@ describe('retries, timeouts and errors', () => {
   });
 });
 
+describe('request validation', () => {
+  it('rejects a missing prompt before calling a provider', async () => {
+    const { calls, track } = counter();
+    const llm = createLLMBalancer({
+      strategy: 'round-robin',
+      providers: [mock('a', { onCall: track('a') })],
+    });
+    await assert.rejects(() => llm.request({ prompt: '   ' }), /Prompt is required/);
+    await assert.rejects(() => llm.request(undefined as never), /Request is required/);
+    await assert.rejects(() => llm.request({} as never), /Prompt is required/);
+    assert.equal(calls.a, undefined);
+  });
+});
+
 describe('stats and health', () => {
   it('counts requests and averages response time', async () => {
     const llm = createLLMBalancer({
