@@ -16,7 +16,7 @@ import {
   estimateTokens,
   settle,
 } from './limits';
-import { LoadBalancingStrategy, createStrategy } from './strategies';
+import { AgentStrategy, LoadBalancingStrategy, createStrategy } from './strategies';
 import { BalancerEvent } from './events';
 import { Metrics } from './metrics';
 import { RateLimitError } from './limits';
@@ -60,13 +60,30 @@ export class LLMLoadBalancer {
     }
   }
 
+  private agentStrategy?: AgentStrategy;
+
   private buildStrategy(): LoadBalancingStrategy {
+    if (this.config.strategy === 'agent') {
+      const fallbackName = this.config.agentFallback ?? 'weighted';
+      this.agentStrategy = new AgentStrategy(
+        this.config.agentDecide,
+        this.config.agentTimeoutMs ?? 500,
+        createStrategy(fallbackName, this.config.providers),
+        this.config.agentSendPrompt === true,
+        this.config.onAgentDecision
+      );
+      return this.agentStrategy;
+    }
     return createStrategy(
       this.config.strategy,
       this.config.providers,
       this.config.customStrategy,
       { latencyExploration: this.config.latencyExploration }
     );
+  }
+
+  public getAgentDecisions(): { provider: string; reason: string; fallback: boolean }[] {
+    return this.agentStrategy ? this.agentStrategy.decisions.map((decision) => ({ ...decision })) : [];
   }
 
   private initializeProviders() {
@@ -252,7 +269,11 @@ export class LLMLoadBalancer {
         const selectedProvider = this.strategy.selectProvider(
           candidates,
           this.stats,
-          this.headroomFor(candidates, estimate)
+          {
+            ...this.headroomFor(candidates, estimate),
+            promptLength: request.prompt.length,
+            prompt: this.config.agentSendPrompt ? request.prompt : undefined,
+          }
         );
         tried.add(selectedProvider.name);
         if (!this.config.crossProviderFailover) pinned = selectedProvider.name;

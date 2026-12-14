@@ -139,6 +139,7 @@ export {
   LatencyStrategy,
   TokenAwareStrategy,
   CustomStrategy,
+  AgentStrategy,
   createStrategy,
 } from './strategies';
 

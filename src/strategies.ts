@@ -3,6 +3,8 @@ import { ProviderConfig, ProviderStats } from './types';
 /** Extra signals a strategy may use when choosing a provider. */
 export interface SelectionContext {
   headroom: { [providerName: string]: number };
+  promptLength?: number;
+  prompt?: string;
 }
 
 /**
@@ -165,6 +167,114 @@ export interface StrategyOptions {
   latencyExploration?: number;
 }
 
+export interface AgentDecision {
+  provider: string;
+  reason?: string;
+}
+
+export interface AgentDecisionInput {
+  promptLength: number;
+  prompt?: string;
+  providers: ProviderConfig[];
+  stats: { [key: string]: ProviderStats };
+}
+
+export interface AgentDecisionLog {
+  provider: string;
+  reason: string;
+  fallback: boolean;
+}
+
+/** Picks a provider from local request features and falls back when the decision is unusable. */
+export class AgentStrategy implements LoadBalancingStrategy {
+  readonly decisions: AgentDecisionLog[] = [];
+  private fallback: LoadBalancingStrategy;
+
+  constructor(
+    private decide?: (input: AgentDecisionInput) => AgentDecision | string,
+    private timeoutMs = 500,
+    fallback: LoadBalancingStrategy = new WeightedStrategy(),
+    private sendPrompt = false,
+    private onDecision?: (decision: AgentDecisionLog) => void
+  ) {
+    this.fallback = fallback;
+  }
+
+  selectProvider(
+    providers: ProviderConfig[],
+    stats: { [key: string]: ProviderStats },
+    context?: SelectionContext
+  ): ProviderConfig {
+    if (providers.length === 0) {
+      throw new Error('No providers available');
+    }
+    const healthy = providers.filter((provider) => stats[provider.name]?.isHealthy !== false);
+    const pool = healthy.length > 0 ? healthy : providers;
+    const started = Date.now();
+    try {
+      const chosen = this.decide
+        ? this.decide({
+            promptLength: context?.promptLength ?? context?.prompt?.length ?? 0,
+            prompt: this.sendPrompt ? context?.prompt : undefined,
+            providers: pool,
+            stats,
+          })
+        : this.route(pool, stats, context?.promptLength ?? 0);
+      if (Date.now() - started > this.timeoutMs) {
+        return this.useFallback(pool, stats, context, 'decision timed out');
+      }
+      const name = typeof chosen === 'string' ? chosen : chosen?.provider;
+      const reason = typeof chosen === 'string' ? 'agent choice' : chosen?.reason || 'agent choice';
+      if (typeof name !== 'string' || name.trim() === '') {
+        return this.useFallback(pool, stats, context, 'invalid agent output');
+      }
+      const match = pool.find((provider) => provider.name === name);
+      if (!match) {
+        return this.useFallback(pool, stats, context, 'unknown provider');
+      }
+      this.record({ provider: match.name, reason, fallback: false });
+      return match;
+    } catch {
+      return this.useFallback(pool, stats, context, 'agent error');
+    }
+  }
+
+  private route(
+    providers: ProviderConfig[],
+    stats: { [key: string]: ProviderStats },
+    promptLength: number
+  ): AgentDecision {
+    const ranked = [...providers].sort((a, b) => {
+      const latencyA = stats[a.name]?.averageResponseTime || Number.POSITIVE_INFINITY;
+      const latencyB = stats[b.name]?.averageResponseTime || Number.POSITIVE_INFINITY;
+      if (latencyA !== latencyB) return latencyA - latencyB;
+      const weightA = a.weight ?? 1;
+      const weightB = b.weight ?? 1;
+      if (weightA !== weightB) return weightB - weightA;
+      return a.name.localeCompare(b.name);
+    });
+    const pick = promptLength > 2000 ? ranked[ranked.length - 1] : ranked[0];
+    return { provider: pick.name, reason: promptLength > 2000 ? 'long prompt' : 'lowest latency' };
+  }
+
+  private useFallback(
+    providers: ProviderConfig[],
+    stats: { [key: string]: ProviderStats },
+    context: SelectionContext | undefined,
+    reason: string
+  ): ProviderConfig {
+    const provider = this.fallback.selectProvider(providers, stats, context);
+    this.record({ provider: provider.name, reason, fallback: true });
+    return provider;
+  }
+
+  private record(decision: AgentDecisionLog) {
+    this.decisions.push(decision);
+    if (this.decisions.length > 50) this.decisions.shift();
+    this.onDecision?.(decision);
+  }
+}
+
 const strategyMap: Record<
   string,
   (
@@ -178,6 +288,7 @@ const strategyMap: Record<
   'weighted': () => new WeightedStrategy(),
   'token-aware': () => new TokenAwareStrategy(),
   'latency': (_providers, _custom, options) => new LatencyStrategy(options?.latencyExploration),
+  'agent': () => new AgentStrategy(),
   'custom': (providers, customStrategy) => {
     if (!customStrategy) {
       throw new Error('Custom strategy function is required for custom strategy type');

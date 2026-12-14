@@ -77,7 +77,7 @@ export interface ProviderConfig {
  * };
  */
 export interface LoadBalancerConfig {
-  strategy: 'round-robin' | 'failover' | 'weighted' | 'latency' | 'token-aware' | 'custom';
+  strategy: 'round-robin' | 'failover' | 'weighted' | 'latency' | 'token-aware' | 'custom' | 'agent';
   providers: ProviderConfig[];
   customStrategy?: (providers: ProviderConfig[]) => ProviderConfig;
   /** Fallback timeout in milliseconds when a provider has none. */
@@ -91,6 +91,17 @@ export interface LoadBalancerConfig {
   healthWindow?: number;
   healthCooldownMs?: number;
   latencyExploration?: number;
+  agentTimeoutMs?: number;
+  agentFallback?: 'round-robin' | 'failover' | 'weighted' | 'latency' | 'token-aware';
+  /** When true, the decision function receives the prompt text. Off by default. */
+  agentSendPrompt?: boolean;
+  agentDecide?: (input: {
+    promptLength: number;
+    prompt?: string;
+    providers: ProviderConfig[];
+    stats: { [key: string]: ProviderStats };
+  }) => { provider: string; reason?: string } | string;
+  onAgentDecision?: (decision: { provider: string; reason: string; fallback: boolean }) => void;
   tenantLimits?: {
     requestsPerMinute?: number;
     tokensPerMinute?: number;
