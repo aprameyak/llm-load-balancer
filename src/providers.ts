@@ -6,9 +6,17 @@ export abstract class BaseProvider {
   
   constructor(protected config: ProviderConfig) {
     this.client = axios.create({
-      timeout: config.timeout || 30000,
+      timeout: BaseProvider.normalizeTimeout(config.timeout),
       baseURL: config.baseUrl,
     });
+  }
+
+  static normalizeTimeout(timeout?: number): number {
+    return typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0 ? timeout : 30000;
+  }
+
+  applyTimeout(timeoutMs: number): void {
+    this.client.defaults.timeout = BaseProvider.normalizeTimeout(timeoutMs);
   }
 
   abstract makeRequest(request: LLMRequest): Promise<LLMResponse>;

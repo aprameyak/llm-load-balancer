@@ -7,6 +7,8 @@ export interface LLMRequest {
   topP?: number;
   /** Streaming is accepted on the request. Providers currently return a full response. */
   stream?: boolean;
+  /** Overrides the provider timeout for this request, in milliseconds. */
+  timeout?: number;
   /** Separates cache entries and rate limits for one caller. */
   tenantId?: string;
   /** Skips the response cache for this request. */
@@ -53,6 +55,12 @@ export interface ProviderConfig {
   weight?: number;
   /** Request timeout in milliseconds. Defaults to 30000. */
   timeout?: number;
+  /** When true, the timeout follows recent latency within the min and max bounds. */
+  adaptiveTimeout?: boolean;
+  /** Lower bound for an adaptive timeout, in milliseconds. */
+  minTimeout?: number;
+  /** Upper bound for an adaptive timeout, in milliseconds. */
+  maxTimeout?: number;
   maxRetries?: number;
   tokensPerMinute?: number;
   requestsPerMinute?: number;
