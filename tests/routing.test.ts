@@ -202,3 +202,23 @@ describe('stats', () => {
     assert.equal(llm.getStats().a.isHealthy, true);
   });
 });
+
+describe('failover strategy', () => {
+  const providers = [mock('a'), mock('b')];
+  const stat = (isHealthy: boolean) => ({ isHealthy }) as any;
+
+  it('skips an unhealthy primary', () => {
+    const strategy = createStrategy('failover', providers);
+    assert.equal(strategy.selectProvider(providers, { a: stat(false), b: stat(true) }).name, 'b');
+  });
+
+  it('returns the primary when every provider is unhealthy', () => {
+    const strategy = createStrategy('failover', providers);
+    assert.equal(strategy.selectProvider(providers, { a: stat(false), b: stat(false) }).name, 'a');
+  });
+
+  it('throws with no providers', () => {
+    const strategy = createStrategy('failover', providers);
+    assert.throws(() => strategy.selectProvider([], {}), /No providers available/);
+  });
+});
