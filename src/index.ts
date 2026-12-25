@@ -48,10 +48,10 @@ export function createAutoBalancer(
     { name: 'openai', envKey: 'OPENAI_API_KEY', defaultModel: 'gpt-3.5-turbo' },
     { name: 'claude', envKey: 'CLAUDE_API_KEY', defaultModel: 'claude-haiku-5-5' },
     { name: 'gemini', envKey: 'GEMINI_API_KEY', defaultModel: 'gemini-3.8-flash' },
-    { name: 'cohere', envKey: 'COHERE_API_KEY', defaultModel: 'command' },
+    { name: 'cohere', envKey: 'COHERE_API_KEY', defaultModel: 'command-a-03-2025' },
     { name: 'mistral', envKey: 'MISTRAL_API_KEY', defaultModel: 'mistral-small' },
-    { name: 'perplexity', envKey: 'PERPLEXITY_API_KEY', defaultModel: 'pplx-7b-online' },
-    { name: 'groq', envKey: 'GROQ_API_KEY', defaultModel: 'llama2-70b-4096' },
+    { name: 'perplexity', envKey: 'PERPLEXITY_API_KEY', defaultModel: 'sonar' },
+    { name: 'groq', envKey: 'GROQ_API_KEY', defaultModel: 'openai/gpt-oss-120b' },
     { name: 'together', envKey: 'TOGETHER_API_KEY', defaultModel: 'llama-2-70b' },
   ];
 
@@ -91,10 +91,10 @@ const defaultModels: Record<string, string> = {
   openai: 'gpt-3.5-turbo',
   claude: 'claude-haiku-5-5',
   gemini: 'gemini-3.8-flash',
-  cohere: 'command',
+  cohere: 'command-a-03-2025',
   mistral: 'mistral-small',
-  perplexity: 'pplx-7b-online',
-  groq: 'llama2-70b-4096',
+  perplexity: 'sonar',
+  groq: 'openai/gpt-oss-120b',
   together: 'llama-2-70b',
   ollama: 'llama2',
 };
