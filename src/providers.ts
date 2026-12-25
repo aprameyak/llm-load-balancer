@@ -155,10 +155,10 @@ export class CohereProvider extends BaseProvider {
   async makeRequest(request: LLMRequest): Promise<LLMResponse> {
     try {
       const response: AxiosResponse = await this.client.post(
-        'https://api.cohere.ai/v1/generate',
+        'https://api.cohere.com/v2/chat',
         {
           model: this.config.model,
-          prompt: request.prompt,
+          messages: [{ role: 'user', content: request.prompt }],
           max_tokens: request.maxTokens,
           temperature: request.temperature,
           p: request.topP,
@@ -171,18 +171,22 @@ export class CohereProvider extends BaseProvider {
         }
       );
 
-      const generation = response.data.generations[0];
+      const tokens = response.data.usage?.billed_units;
+      const promptTokens = tokens?.input_tokens || 0;
+      const completionTokens = tokens?.output_tokens || 0;
       return {
-        content: generation.text,
+        content: response.data.message.content
+          .filter((part: { type: string }) => part.type === 'text')
+          .map((part: { text: string }) => part.text)
+          .join(''),
         usage: {
-          promptTokens: response.data.meta?.billed_units?.input_tokens || 0,
-          completionTokens: response.data.meta?.billed_units?.output_tokens || 0,
-          totalTokens: (response.data.meta?.billed_units?.input_tokens || 0) + 
-                      (response.data.meta?.billed_units?.output_tokens || 0),
+          promptTokens,
+          completionTokens,
+          totalTokens: promptTokens + completionTokens,
         },
         model: this.config.model,
         provider: this.config.name,
-        finishReason: generation.finish_reason,
+        finishReason: response.data.finish_reason,
       };
     } catch (error) {
       this.handleError(error);
