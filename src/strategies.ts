@@ -51,7 +51,10 @@ export class WeightedStrategy implements LoadBalancingStrategy {
       throw new Error('No providers available');
     }
 
-    const weights = providers.map((provider) => Math.max(provider.weight ?? 1, 0));
+    const weights = providers.map((provider) => {
+      const weight = provider.weight ?? 1;
+      return Number.isFinite(weight) ? Math.max(weight, 0) : 0;
+    });
     const total = weights.reduce((sum, weight) => sum + weight, 0);
     if (total <= 0) {
       return providers[0];
