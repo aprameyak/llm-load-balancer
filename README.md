@@ -94,7 +94,7 @@ The events carry enough to build OpenTelemetry spans without a dependency in thi
 
 - Requests are a single text prompt. There is no multi-turn message history, system prompt field, or tool calling, and streaming is not implemented (`stream` is accepted but providers are always called non-streaming).
 - A provider is marked unhealthy when 50% or fewer of its last `healthWindow` results succeeded. If every provider is unhealthy, all of them are used.
-- The default model names used by `createAutoBalancer` and `singleModelRequest` (for example `gpt-3.5-turbo`, `claude-3-haiku`, `gemini-pro`) are dated and some are no longer valid IDs. Pass model names explicitly.
+- The default model names used by `createAutoBalancer` and `singleModelRequest` (for example `gpt-3.5-turbo`, `mistral-small`) are dated and some are no longer valid IDs. Pass model names explicitly.
 - `healthCheck()` sends a real one-token request to every provider, which counts against your usage.
 
 ## Testing

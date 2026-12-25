@@ -46,8 +46,8 @@ export function createAutoBalancer(
   
   const providerConfigs = [
     { name: 'openai', envKey: 'OPENAI_API_KEY', defaultModel: 'gpt-3.5-turbo' },
-    { name: 'claude', envKey: 'CLAUDE_API_KEY', defaultModel: 'claude-3-haiku' },
-    { name: 'gemini', envKey: 'GEMINI_API_KEY', defaultModel: 'gemini-pro' },
+    { name: 'claude', envKey: 'CLAUDE_API_KEY', defaultModel: 'claude-haiku-5-5' },
+    { name: 'gemini', envKey: 'GEMINI_API_KEY', defaultModel: 'gemini-3.8-flash' },
     { name: 'cohere', envKey: 'COHERE_API_KEY', defaultModel: 'command' },
     { name: 'mistral', envKey: 'MISTRAL_API_KEY', defaultModel: 'mistral-small' },
     { name: 'perplexity', envKey: 'PERPLEXITY_API_KEY', defaultModel: 'pplx-7b-online' },
@@ -89,8 +89,8 @@ export function createAutoBalancer(
 
 const defaultModels: Record<string, string> = {
   openai: 'gpt-3.5-turbo',
-  claude: 'claude-3-haiku',
-  gemini: 'gemini-pro',
+  claude: 'claude-haiku-5-5',
+  gemini: 'gemini-3.8-flash',
   cohere: 'command',
   mistral: 'mistral-small',
   perplexity: 'pplx-7b-online',
