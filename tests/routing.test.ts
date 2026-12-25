@@ -150,6 +150,15 @@ describe('weighted strategy', () => {
     const none = [mock('a', {}, { weight: 0 }), mock('b', {}, { weight: 0 })];
     assert.equal(createStrategy('weighted', none).selectProvider(none, {}).name, 'a');
   });
+
+  it('ignores weights that are not finite numbers', () => {
+    const providers = [mock('a', {}, { weight: NaN }), mock('b', {}, { weight: Infinity }), mock('c', {}, { weight: 1 })];
+    const strategy = createStrategy('weighted', providers);
+    for (const value of [0, 0.5, 0.999]) {
+      Math.random = () => value;
+      assert.equal(strategy.selectProvider(providers, {}).name, 'c');
+    }
+  });
 });
 
 describe('latency strategy', () => {
