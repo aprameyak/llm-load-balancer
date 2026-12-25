@@ -41,7 +41,7 @@ const llm = createLLMBalancer({
   strategy: 'weighted',
   providers: [
     { name: 'openai', apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-4o-mini', weight: 3 },
-    { name: 'groq', apiKey: process.env.GROQ_API_KEY!, model: 'llama-3.1-8b-instant', weight: 1 },
+    { name: 'groq', apiKey: process.env.GROQ_API_KEY!, model: 'openai/gpt-oss-20b', weight: 1 },
   ],
   maxRetries: 3,
   retryDelay: 1000,
