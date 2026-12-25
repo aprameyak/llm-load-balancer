@@ -19,5 +19,5 @@ it('cohere sends a chat request and reads the reply', async () => {
   assert.equal(sent?.url, 'https://api.cohere.com/v2/chat');
   assert.deepEqual(sent?.body.messages, [{ role: 'user', content: 'hello' }]);
   assert.equal(res.content, 'hi');
-  assert.equal(res.usage.totalTokens, 5);
+  assert.equal(res.usage?.totalTokens, 5);
 });
