@@ -50,6 +50,28 @@ describe('agent strategy', () => {
     assert.equal(llm.getAgentDecisions().at(-1)?.reason, 'unknown provider');
   });
 
+  for (const [provider, reason] of [
+    ['   ', 'invalid agent output'],
+    ['missing', 'unknown provider'],
+  ]) {
+    it(`continues round-robin fallback for object decisions with ${reason}`, async () => {
+      const llm = createLLMBalancer({
+        strategy: 'agent',
+        agentFallback: 'round-robin',
+        providers: [mock('a'), mock('b')],
+        agentDecide: () => ({ provider, reason: 'custom selection' }),
+      });
+
+      const first = await llm.request({ prompt: 'first' });
+      const second = await llm.request({ prompt: 'second' });
+      assert.deepEqual([first.provider, second.provider], ['a', 'b']);
+      assert.deepEqual(llm.getAgentDecisions(), [
+        { provider: 'a', reason, fallback: true },
+        { provider: 'b', reason, fallback: true },
+      ]);
+    });
+  }
+
   it('avoids an unhealthy provider', async () => {
     const calls: Record<string, number> = {};
     const llm = createLLMBalancer({
