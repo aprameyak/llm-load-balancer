@@ -1,4 +1,11 @@
+export interface ChatMessage {
+  role: 'system' | 'assistant' | 'user';
+  content: string;
+}
+
 export interface LLMRequest {
+  history?: ChatMessage[];
+  jsonMode?: boolean;
   prompt: string;
   maxTokens?: number;
   temperature?: number;
