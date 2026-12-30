@@ -65,19 +65,29 @@ export interface Headroom {
   fraction: number;
 }
 
+function validCount(value: number): boolean {
+  return Number.isFinite(value) && value >= 0;
+}
+
+function remainingFraction(limit: number, used: number, needed: number): number | undefined {
+  if (!Number.isFinite(limit) || limit <= 0 || !validCount(used) || !validCount(needed)) {
+    return undefined;
+  }
+  const left = limit - used;
+  return left < needed ? undefined : left / limit;
+}
+
 export function headroom(window: SlidingWindow, limits: Limits, estimate: number, now: number): Headroom {
-  let fraction = 1;
-  if (limits.tokensPerMinute !== undefined) {
-    const left = limits.tokensPerMinute - window.tokens(now);
-    if (left < estimate) return { allowed: false, fraction: 0 };
-    fraction = Math.min(fraction, left / limits.tokensPerMinute);
-  }
-  if (limits.requestsPerMinute !== undefined) {
-    const left = limits.requestsPerMinute - window.requests(now);
-    if (left < 1) return { allowed: false, fraction: 0 };
-    fraction = Math.min(fraction, left / limits.requestsPerMinute);
-  }
-  return { allowed: true, fraction };
+  // An omitted limit is unlimited. An invalid configured limit cannot admit requests.
+  const tokens = limits.tokensPerMinute === undefined
+    ? 1
+    : remainingFraction(limits.tokensPerMinute, window.tokens(now), estimate);
+  if (tokens === undefined) return { allowed: false, fraction: 0 };
+  const requests = limits.requestsPerMinute === undefined
+    ? 1
+    : remainingFraction(limits.requestsPerMinute, window.requests(now), 1);
+  if (requests === undefined) return { allowed: false, fraction: 0 };
+  return { allowed: true, fraction: Math.min(tokens, requests) };
 }
 
 export class ProviderLimiter {
@@ -114,8 +124,9 @@ export class ProviderLimiter {
   }
 }
 
-export function settle(reservation: Reservation, actualTokens?: number) {
-  reservation.entry.tokens = actualTokens ?? 0;
+export function settle(reservation: Reservation, actualTokens = 0) {
+  // Keep the estimate if the provider returned a malformed usage count.
+  if (validCount(actualTokens)) reservation.entry.tokens = actualTokens;
 }
 
 export class RateLimitError extends Error {

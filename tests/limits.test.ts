@@ -57,11 +57,48 @@ describe('sliding window', () => {
     assert.equal(window.tokens(0), 0);
     assert.equal(window.requests(0), 1);
   });
+
+  it('keeps the estimate when a provider reports an invalid token count', () => {
+    const window = new SlidingWindow();
+    const reservation = window.reserve(50, 0);
+    for (const count of [-1, NaN, Infinity]) {
+      settle(reservation, count);
+      assert.equal(window.tokens(0), 50);
+    }
+  });
 });
 
 describe('headroom', () => {
   it('is unlimited without limits', () => {
     assert.deepEqual(headroom(new SlidingWindow(), {}, 1000, 0), { allowed: true, fraction: 1 });
+  });
+
+  it('blocks invalid budgets without producing a non-finite fraction', () => {
+    const window = new SlidingWindow();
+    for (const limit of [0, -1, NaN, Infinity]) {
+      const blocked = { allowed: false, fraction: 0 };
+      assert.deepEqual(headroom(window, { tokensPerMinute: limit }, 0, 0), blocked);
+      assert.deepEqual(headroom(window, { requestsPerMinute: limit }, 1, 0), blocked);
+    }
+  });
+
+  it('checks only the counters for configured limits', () => {
+    for (const count of [-1, NaN, Infinity, undefined]) {
+      const window = new SlidingWindow();
+      window.tokens = () => count as number;
+      const blocked = { allowed: false, fraction: 0 };
+      assert.deepEqual(headroom(window, { tokensPerMinute: 10 }, 1, 0), blocked);
+      assert.deepEqual(headroom(window, { requestsPerMinute: 2 }, 1, 0), { allowed: true, fraction: 1 });
+      window.requests = () => count as number;
+      assert.deepEqual(headroom(window, { requestsPerMinute: 2 }, 1, 0), blocked);
+    }
+  });
+
+  it('does not admit an invalid estimate against a token budget', () => {
+    for (const estimate of [-1, NaN, Infinity]) {
+      const result = headroom(new SlidingWindow(), { tokensPerMinute: 100 }, estimate, 0);
+      assert.deepEqual(result, { allowed: false, fraction: 0 });
+    }
   });
 
   it('shrinks as tokens or requests are used and blocks at the limit', () => {
@@ -198,6 +235,44 @@ describe('balancer limits', () => {
 });
 
 describe('token-aware strategy', () => {
+  it('routes around malformed limits instead of losing all candidates', async () => {
+    const { calls, track } = counter();
+    const llm = createLLMBalancer({
+      strategy: 'token-aware',
+      maxRetries: 1,
+      providers: [
+        mock('broken', { onCall: track('broken') }, { tokensPerMinute: NaN }),
+        mock('available', { onCall: track('available') }, { requestsPerMinute: 2 }),
+      ],
+    });
+    await llm.request({ prompt: 'test' });
+    assert.deepEqual(calls, { available: 1 });
+  });
+
+  it('prefers known headroom to missing or invalid scores', () => {
+    const providers = [mock('a'), mock('b')];
+    const strategy = createStrategy('token-aware', providers);
+    assert.equal(strategy.selectProvider(providers, {}, { headroom: { b: 0.5 } }).name, 'b');
+    for (const a of [-1, NaN, Infinity, 2]) {
+      assert.equal(strategy.selectProvider(providers, {}, { headroom: { a, b: 0.5 } }).name, 'b');
+    }
+  });
+
+  it('still selects a provider with no context or no usable scores', () => {
+    const providers = [mock('a', {}, { weight: NaN }), mock('b')];
+    const strategy = createStrategy('token-aware', providers);
+    assert.equal(strategy.selectProvider(providers, {}).name, 'b');
+    const context = { headroom: { a: NaN, b: NaN } };
+    assert.ok(providers.includes(strategy.selectProvider(providers, {}, context)));
+  });
+
+  it('does not tie an invalid score with a small positive fraction', () => {
+    const providers = [mock('a'), mock('b')];
+    const strategy = createStrategy('token-aware', providers);
+    const context = { headroom: { a: NaN, b: 1e-12 } };
+    assert.equal(strategy.selectProvider(providers, {}, context).name, 'b');
+  });
+
   it('keeps providers with equal limits evenly loaded', async () => {
     const { calls, track } = counter();
     const llm = createLLMBalancer({
