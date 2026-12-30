@@ -4,7 +4,7 @@ A small TypeScript library for Node.js that sends text prompts to one of several
 
 ## Features
 
-- Providers: OpenAI, Claude (Anthropic), Gemini, Cohere, Mistral, Perplexity, Groq, Together, a local Ollama server, and any OpenAI-compatible server such as vLLM (`type: 'vllm'` or `'openai-compatible'` with a `baseUrl`; the key is optional). Use `type` to run several providers of the same kind under different `name`s, for example one entry per GPU server
+- Providers: OpenAI, Claude (Anthropic), Gemini, Cohere, Mistral, Perplexity, Groq, OpenRouter, Together, a local Ollama server, and any OpenAI-compatible server such as vLLM (`type: 'vllm'` or `'openai-compatible'` with a `baseUrl`; the key is optional). Use `type` to run several providers of the same kind under different `name`s, for example one entry per GPU server
 - Strategies: `round-robin`, `weighted` (random pick by `weight`), `failover` (first provider still marked healthy), `token-aware` (the provider with the most per-minute token and request room left), `latency` (lowest recent response time, after a short warm-up and with a little random exploration), `agent` (a local rule or `agentDecide` function), and `custom` (your own selection function)
 - The `agent` strategy uses prompt length and provider stats. It does not send prompt text to `agentDecide` unless `agentSendPrompt: true`. Leave `agentSendPrompt` unset, or use any other strategy, to keep prompt text out of the decision function. A slow, invalid, or unknown choice falls back to `agentFallback` (`weighted` by default). `getAgentDecisions()` returns the recent choices and fallbacks.
 - Health-aware routing: providers whose recent results are mostly failures are skipped by every strategy (set `healthAware: false` to turn this off), tried again after `healthCooldownMs` (default 30 s), and judged on the last `healthWindow` results (default 20). With `crossProviderFailover: true`, a retry within one request prefers a provider that has not failed yet
@@ -15,6 +15,36 @@ A small TypeScript library for Node.js that sends text prompts to one of several
 - Per-request timeouts (default 30 s) set globally or per provider
 - Per-provider stats: request counts, success and failure counts, average response time, and a health flag
 - `createAutoBalancer()` builds a balancer from whichever `*_API_KEY` environment variables are set
+
+## Chat completions server
+
+```ts
+import { createChatServer, createLLMBalancer } from '@aprameyakannan/llm-load-balancer';
+
+const pool = createLLMBalancer({
+  strategy: 'token-aware',
+  providers: [{
+    name: 'openrouter',
+    model: process.env.OPENROUTER_MODEL!,
+    apiKey: process.env.OPENROUTER_API_KEY!,
+    requestsPerMinute: 10,
+  }],
+});
+
+createChatServer(pool, { apiKey: process.env.CHAT_SERVER_KEY!, model: 'pool' })
+  .listen(8080, '127.0.0.1');
+```
+
+Point a client at `http://127.0.0.1:8080/v1` with model `pool` and a dedicated server key.
+The server accepts authenticated `POST /v1/chat/completions` requests up to 1 MiB.
+Send text messages with system, user or assistant roles, ending with a user message.
+Optional fields are `max_tokens`, `temperature`, `top_p`, `stream: false` and
+`response_format: { type: "json_object" }`. The server forwards JSON mode to the upstream model.
+Check that your selected model supports it. Keep the server on loopback or behind a TLS proxy with request limits.
+
+For direct calls, pass prior messages as `history` and the final user message as `prompt`.
+History and `jsonMode: true` bypass caching and require every provider in the pool to be
+OpenAI, Groq, OpenRouter, vLLM or OpenAI-compatible. Quotas apply within one process.
 
 ## Installation
 
@@ -116,7 +146,7 @@ The events carry enough to build OpenTelemetry spans without a dependency in thi
 
 ## Limitations
 
-- Requests are a single text prompt. There is no multi-turn message history, system prompt field, or tool calling, and streaming is not implemented (`stream` is accepted but providers are always called non-streaming).
+- Tool calls and streaming are unsupported. The HTTP endpoint rejects unsupported request fields. The library's legacy `stream` option still returns a single response.
 - A provider is marked unhealthy when 50% or fewer of its last `healthWindow` results succeeded. If every provider is unhealthy, all of them are used.
 - The default model names used by `createAutoBalancer` and `singleModelRequest` (for example `gpt-3.5-turbo`, `mistral-small`) are dated and some are no longer valid IDs. Pass model names explicitly.
 - `healthCheck()` sends a real one-token request to every provider, which counts against your usage.

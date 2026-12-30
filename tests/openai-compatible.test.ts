@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { LLMError, OpenAICompatibleProvider, createLLMBalancer, createProvider } from '../src';
+import { LLMError, OpenAICompatibleProvider, createLLMBalancer, createChatServer, createProvider } from '../src';
 
 interface Seen {
   url: string;
@@ -117,4 +117,33 @@ describe('OpenAI-compatible provider', () => {
     const second = await llm.request({ prompt: 'x' });
     assert.deepEqual([first.provider, second.provider], ['gpu-1', 'gpu-2']);
   });
+});
+
+it('preserves history and JSON mode without reusing a cached single turn', async () => {
+  const balancer = createLLMBalancer({
+    strategy: 'failover', cache: { ttlMs: 60000 },
+    providers: [{ name: 'router', type: 'openrouter', apiKey: 'test', model: 'upstream', baseUrl: base }],
+  });
+  const history = [{ role: 'system' as const, content: 'JSON only' }];
+  await balancer.request({ prompt: 'hello' });
+  const proxy = createChatServer(balancer, { apiKey: 'proxy-key', model: 'pool' });
+  await new Promise<void>(resolve => proxy.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = proxy.address() as AddressInfo;
+    const response = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer proxy-key' },
+      body: JSON.stringify({
+        model: 'pool', messages: [...history, { role: 'user', content: 'hello' }],
+        response_format: { type: 'json_object' },
+      }),
+    });
+    assert.equal(response.status, 200);
+    assert.equal(seen[1].headers.authorization, 'Bearer test');
+  } finally {
+    proxy.close();
+  }
+  assert.deepEqual(seen[1].body.messages, [...history, { role: 'user', content: 'hello' }]);
+  assert.deepEqual(seen[1].body.response_format, { type: 'json_object' });
+  assert.equal(seen[1].body.model, 'upstream');
 });

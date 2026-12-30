@@ -170,6 +170,13 @@ export class LLMLoadBalancer {
 
   async request(request: LLMRequest): Promise<LLMResponse> {
     this.validateRequest(request);
+    if (request.history?.length || request.jsonMode) {
+      const supported = ['openai', 'groq', 'openrouter', 'openai-compatible', 'vllm'];
+      if (this.config.providers.some(p => !supported.includes((p.type ?? p.name).toLowerCase()))) {
+        throw new LoadBalancerError('Chat history and JSON mode require an OpenAI-compatible pool');
+      }
+      return this.execute(request);
+    }
     const cache = this.cache;
     if (!cache || request.bypassCache) {
       return this.execute(request);

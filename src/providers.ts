@@ -40,7 +40,8 @@ export class OpenAIProvider extends BaseProvider {
         'https://api.openai.com/v1/chat/completions',
         {
           model: this.config.model,
-          messages: [{ role: 'user', content: request.prompt }],
+          messages: [...(request.history ?? []), { role: 'user', content: request.prompt }],
+          response_format: request.jsonMode ? { type: 'json_object' } : undefined,
           max_tokens: request.maxTokens,
           temperature: request.temperature,
           top_p: request.topP,
@@ -353,7 +354,8 @@ export class GroqProvider extends BaseProvider {
         'https://api.groq.com/openai/v1/chat/completions',
         {
           model: this.config.model,
-          messages: [{ role: 'user', content: request.prompt }],
+          messages: [...(request.history ?? []), { role: 'user', content: request.prompt }],
+          response_format: request.jsonMode ? { type: 'json_object' } : undefined,
           max_tokens: request.maxTokens,
           temperature: request.temperature,
           top_p: request.topP,
@@ -402,7 +404,8 @@ export class OpenAICompatibleProvider extends BaseProvider {
         url,
         {
           model: this.config.model,
-          messages: [{ role: 'user', content: request.prompt }],
+          messages: [...(request.history ?? []), { role: 'user', content: request.prompt }],
+          response_format: request.jsonMode ? { type: 'json_object' } : undefined,
           max_tokens: request.maxTokens,
           temperature: request.temperature,
           top_p: request.topP,
@@ -434,6 +437,12 @@ export class OpenAICompatibleProvider extends BaseProvider {
       if (error instanceof LLMError) throw error;
       this.handleError(error);
     }
+  }
+}
+
+export class OpenRouterProvider extends OpenAICompatibleProvider {
+  constructor(config: ProviderConfig) {
+    super({ ...config, baseUrl: config.baseUrl ?? 'https://openrouter.ai/api/v1' });
   }
 }
 
@@ -472,6 +481,7 @@ const providerMap: Record<string, new (config: ProviderConfig) => BaseProvider> 
   ollama: OllamaProvider,
   together: TogetherProvider,
   groq: GroqProvider,
+  openrouter: OpenRouterProvider,
   mock: MockProvider,
   'openai-compatible': OpenAICompatibleProvider,
   vllm: OpenAICompatibleProvider,

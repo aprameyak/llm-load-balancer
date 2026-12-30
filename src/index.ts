@@ -126,6 +126,7 @@ export {
   OllamaProvider,
   TogetherProvider,
   GroqProvider,
+  OpenRouterProvider,
   MockProvider,
   OpenAICompatibleProvider,
   createProvider,
@@ -147,3 +148,6 @@ export { RateLimitError, estimateTokens } from './limits';
 export { BalancerEvent, EventListener } from './events';
 export { escapeLabel } from './metrics';
 export { CacheOptions, ResponseCache, SemanticOptions, cosine } from './cache';
+
+export type { ChatMessage } from './types';
+export { createChatServer } from './server';

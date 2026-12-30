@@ -5,7 +5,8 @@ export const DEFAULT_COMPLETION_ESTIMATE = 256;
 const MAX_TENANTS = 10000;
 
 export function estimateTokens(request: LLMRequest): number {
-  return Math.ceil(request.prompt.length / 4) + (request.maxTokens ?? DEFAULT_COMPLETION_ESTIMATE);
+  const historyLength = request.history?.length ? JSON.stringify(request.history).length : 0;
+  return Math.ceil((request.prompt.length + historyLength) / 4) + (request.maxTokens ?? DEFAULT_COMPLETION_ESTIMATE);
 }
 
 interface Entry {
