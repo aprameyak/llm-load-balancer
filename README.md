@@ -18,13 +18,13 @@ A small TypeScript library for Node.js that sends text prompts to one of several
 
 ## Installation
 
-The package is `@aprameyakannan/llm-load-balancer`. The public npm registry currently has version 1.1.0, which is older than the 1.6.0 source in this repo:
+The package is `@aprameyakannan/llm-load-balancer`:
 
 ```bash
 npm install @aprameyakannan/llm-load-balancer
 ```
 
-To use the current source, install from GitHub. The `prepare` script compiles `src/` to `dist/` with `tsc`:
+If the npm version lags this repo's `main`, install straight from GitHub instead. The `prepare` script compiles `src/` to `dist/` with `tsc`:
 
 ```bash
 npm install github:aprameyak/llmLoadBalancer
