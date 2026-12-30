@@ -4,6 +4,16 @@
   "description": "A TypeScript library for load balancing calls across multiple LLM APIs with support for various routing strategies",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./strands": {
+      "types": "./dist/strands-model.d.ts",
+      "default": "./dist/strands-model.js"
+    }
+  },
   "files": [
     "dist/**/*"
   ],
@@ -36,6 +46,7 @@
   },
   "homepage": "https://github.com/aprameyak/llmLoadBalancer#readme",
   "devDependencies": {
+    "@strands-agents/sdk": "^1.30.0",
     "@types/node": "^20.6.0",
     "@typescript-eslint/eslint-plugin": "^6.21.0",
     "@typescript-eslint/parser": "^6.21.0",
@@ -45,14 +56,19 @@
   "dependencies": {
     "axios": "^1.20.0"
   },
+  "peerDependencies": {
+    "@strands-agents/sdk": "^1.30.0"
+  },
+  "peerDependenciesMeta": {
+    "@strands-agents/sdk": {
+      "optional": true
+    }
+  },
   "overrides": {
     "minimatch": "^11.0.1",
     "flat-cache": "^4.0.1"
   },
   "engines": {
     "node": ">=16.0.0"
-  },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
   }
 }

@@ -32,6 +32,29 @@ npm install github:aprameyak/llmLoadBalancer
 
 Requires Node.js 16 or later. The only runtime dependency is `axios`.
 
+## Strands Agents SDK
+
+`BalancedModel` (`@aprameyakannan/llm-load-balancer/strands`) plugs a balancer into `@strands-agents/sdk`'s `Agent` as its `Model`, so an existing Strands app gets multi-provider failover without leaving `Agent.invoke()`:
+
+```ts
+import { Agent } from '@strands-agents/sdk';
+import { createLLMBalancer } from '@aprameyakannan/llm-load-balancer';
+import { BalancedModel } from '@aprameyakannan/llm-load-balancer/strands';
+
+const llm = createLLMBalancer({
+  strategy: 'failover',
+  providers: [
+    { name: 'openai', apiKey: process.env.OPENAI_API_KEY!, model: 'gpt-4o-mini' },
+    { name: 'claude', apiKey: process.env.CLAUDE_API_KEY!, model: 'claude-haiku-5-5' },
+  ],
+});
+
+const agent = new Agent({ model: new BalancedModel(llm) });
+const result = await agent.invoke('Summarize the CAP theorem in two sentences.');
+```
+
+Plain text completion only: no tool calls, structured output, or true token-by-token streaming (the balancer's `request()` isn't streaming, so the reply arrives as one delta). `BalancedModel` throws if the agent is given `toolSpecs`, rather than silently dropping tools it can't run. `@strands-agents/sdk` is an optional peer dependency — only installed projects that import `/strands` need it.
+
 ## Usage
 
 ```ts
