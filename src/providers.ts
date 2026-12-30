@@ -1,3 +1,4 @@
+import { estimatePromptTokens } from './limits';
 import axios, { AxiosInstance, AxiosResponse } from 'axios';
 import { LLMRequest, LLMResponse, ProviderConfig, LLMError } from './types';
 
@@ -420,7 +421,7 @@ export class OpenAICompatibleProvider extends BaseProvider {
         throw new LLMError('Unexpected response from the server', this.config.name);
       }
       const usage = response.data.usage;
-      const promptTokens = usage?.prompt_tokens ?? Math.ceil(request.prompt.length / 4);
+      const promptTokens = usage?.prompt_tokens ?? estimatePromptTokens(request);
       const completionTokens = usage?.completion_tokens ?? Math.ceil(content.length / 4);
       return {
         content,

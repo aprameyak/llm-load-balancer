@@ -4,9 +4,13 @@ export const WINDOW_MS = 60000;
 export const DEFAULT_COMPLETION_ESTIMATE = 256;
 const MAX_TENANTS = 10000;
 
-export function estimateTokens(request: LLMRequest): number {
+export function estimatePromptTokens(request: LLMRequest): number {
   const historyLength = request.history?.length ? JSON.stringify(request.history).length : 0;
-  return Math.ceil((request.prompt.length + historyLength) / 4) + (request.maxTokens ?? DEFAULT_COMPLETION_ESTIMATE);
+  return Math.ceil((request.prompt.length + historyLength) / 4);
+}
+
+export function estimateTokens(request: LLMRequest): number {
+  return estimatePromptTokens(request) + (request.maxTokens ?? DEFAULT_COMPLETION_ESTIMATE);
 }
 
 interface Entry {

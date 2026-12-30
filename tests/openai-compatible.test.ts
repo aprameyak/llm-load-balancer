@@ -84,6 +84,14 @@ describe('OpenAI-compatible provider', () => {
     assert.deepEqual(res.usage, { promptTokens: 3, completionTokens: 2, totalTokens: 5 });
   });
 
+  it('counts prior messages when usage is missing', async () => {
+    reply = { status: 200, body: { choices: [{ message: { content: 'abcd' } }] } };
+    const history = [{ role: 'system' as const, content: 'x'.repeat(100) }];
+    const res = await provider().makeRequest({ prompt: 'next', history });
+    const promptTokens = Math.ceil((JSON.stringify(history).length + 4) / 4);
+    assert.deepEqual(res.usage, { promptTokens, completionTokens: 1, totalTokens: promptTokens + 1 });
+  });
+
   it('reports server errors with their status and message', async () => {
     reply = { status: 503, body: { error: { message: 'model is loading' } } };
     await assert.rejects(provider().makeRequest({ prompt: 'x' }), (error: LLMError) => {
