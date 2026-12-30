@@ -133,9 +133,13 @@ export class GeminiProvider extends BaseProvider {
         }
       );
 
-      const candidate = response.data.candidates[0];
+      const candidate = response.data.candidates?.[0];
+      const parts: { text?: string; thought?: boolean }[] = candidate?.content?.parts ?? [];
+      const content = parts.filter(part => !part.thought && typeof part.text === 'string')
+        .map(part => part.text).join('');
+      if (!content) throw new LLMError('Missing Gemini response text', this.config.name);
       return {
-        content: candidate.content.parts[0].text,
+        content,
         usage: {
           promptTokens: response.data.usageMetadata?.promptTokenCount || 0,
           completionTokens: response.data.usageMetadata?.candidatesTokenCount || 0,
