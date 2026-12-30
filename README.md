@@ -87,6 +87,7 @@ The events carry enough to build OpenTelemetry spans without a dependency in thi
 
 - `src/load-balancer.ts`: `LLMLoadBalancer` asks the strategy for a provider, races the provider call against a timeout, updates stats, and retries on failure. If every attempt fails it throws a `LoadBalancerError` holding each `LLMError`.
 - `src/strategies.ts`: the four strategy classes and `createStrategy`.
+- `src/limits.ts` tracks token and request usage over the last minute. Omit a limit for unlimited capacity. A configured limit must be finite and positive, or the limiter blocks requests for that provider or tenant. If a provider reports a negative or non-finite token count, the original estimate stays in the window.
 - `src/providers.ts`: one class per provider. Each one posts a single user prompt to that provider's HTTP API with `axios` and maps the reply to a common `LLMResponse` (`content`, `usage`, `model`, `provider`, `finishReason`).
 - `src/types.ts`: request, response, config, and error types.
 

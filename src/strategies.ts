@@ -127,10 +127,20 @@ export class TokenAwareStrategy implements LoadBalancingStrategy {
       throw new Error('No providers available');
     }
 
-    const score = (provider: ProviderConfig) =>
-      (context?.headroom[provider.name] ?? 1) * Math.max(provider.weight ?? 1, 0);
-    const best = Math.max(...providers.map(score));
-    const leaders = providers.filter((provider) => score(provider) >= best - 1e-9);
+    const score = (provider: ProviderConfig) => {
+      const fraction = context?.headroom ? context.headroom[provider.name] : 1;
+      const weight = provider.weight ?? 1;
+      if (!Number.isFinite(fraction) || fraction < 0 || fraction > 1 || !Number.isFinite(weight)) {
+        return 0;
+      }
+      return fraction * Math.max(weight, 0);
+    };
+    const scores = providers.map(score);
+    const best = Math.max(...scores);
+    // Keep zero scores out of near-ties unless every score is zero.
+    const leaders = best === 0 ? providers : providers.filter(
+      (_, i) => scores[i] > 0 && scores[i] >= best - 1e-9
+    );
     const provider = leaders[this.tieBreaker % leaders.length];
     this.tieBreaker++;
     return provider;
