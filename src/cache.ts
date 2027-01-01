@@ -30,8 +30,6 @@ interface SemanticEntry extends Entry {
   embedding: number[];
 }
 
-export type CacheKind = 'exact' | 'semantic' | 'coalesced';
-
 export function cosine(a: number[], b: number[]): number {
   if (a.length === 0 || a.length !== b.length) return 0;
   let dot = 0;
